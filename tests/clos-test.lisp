@@ -103,3 +103,36 @@
 (deftest types-and-declarations
   (ok (subtypep 'spec-protocol.examples::status '(or (member :idle) (cons (member :busy) t))))
   (ok (signals (deposit (fresh-bank) 1 1) 'type-error) "declared param type"))
+
+;;; spec-protocol#2: a pure-val is computed once (per load / redefinition).
+
+(defparameter *pure-val-spec-form*
+  '(defspec pure-cache (:module "PureCache")
+    (var x int)
+    (pure-def double ((n int)) (* 2 n))
+    (pure-val table (map-lit (1 (double 1)) (2 (double 2))))
+    (action init (setf x (get table 1)))
+    (action advance (setf x (get table 2)))))
+
+(defun count-double-calls (thunk)
+  "Calls of the pure-def DOUBLE while THUNK runs."
+  (let* ((name (find-symbol "DOUBLE" '#:spec-protocol/tests))
+         (original (fdefinition name))
+         (count 0))
+    (setf (fdefinition name) (lambda (n) (incf count) (funcall original n)))
+    (unwind-protect (progn (funcall thunk) count)
+      (setf (fdefinition name) original))))
+
+(deftest pure-val-computed-once
+  (eval *pure-val-spec-form*)
+  (let ((s (make-instance (find-symbol "PURE-CACHE" '#:spec-protocol/tests)))
+        (table (find-symbol "TABLE" '#:spec-protocol/tests)))
+    (ok (= 2 (count-double-calls (lambda ()
+                                   (funcall 'init s)
+                                   (dotimes (i 5) (funcall (quote advance) s))
+                                   (funcall table))))
+        "the body ran once: two DOUBLE calls")
+    (ok (= 4 (funcall (find-symbol "PURE-CACHE-X" '#:spec-protocol/tests) s)))
+    (eval *pure-val-spec-form*)
+    (ok (= 2 (count-double-calls (lambda () (funcall table) (funcall table))))
+        "redefined: computed again, once")))

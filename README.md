@@ -57,7 +57,7 @@ One `defspec` = a **CLOS protocol** and a **formal spec** ([Quint](https://quint
 | `const` | initarg + reader | `const` (bound by `:instance`) |
 | `var` | slot + accessor | `var` |
 | `type … (or …)` | `deftype` (keyword / `(label . payload)`) | sum type |
-| `pure-val` / `pure-def` | `defun` | `pure val` / `pure def` |
+| `pure-val` / `pure-def` | `defun` (a `pure-val` is computed once, cached until it is redefined) | `pure val` / `pure def` |
 | `val` / `def` | generic on the state | `val` / `def` |
 | `action` | generic + method: `:requires` → `spec-precondition-error`, `:guard` → `spec-action-disabled`, `setf`s staged and committed at once, `:ensures` with `(old …)` → `spec-postcondition-error`, then `check-invariants` | `action`; frame `v' = v` added for untouched vars |
 | `invariant` / `witness` | `check-invariants` | `val` → `--invariants` / `--witnesses` |
