@@ -1,7 +1,7 @@
 (defsystem "spec-protocol"
   :version "0.1.2"
   :description "One defspec = CLOS protocol + formal spec (Quint/TLA+) for cl-stack; ITF traces; MBT replay"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("fset" "json-protocol")
   :serial t
