@@ -5,7 +5,7 @@ One `defspec` = a **CLOS protocol** and a **formal spec** ([Quint](https://quint
 | System | Provides |
 |--------|----------|
 | `spec-protocol` (nickname `stack-spec`) | `defspec` / `defaction` / `definvariant` / `defrun`, CLOS projection, backend protocol, FSet runtime values |
-| `spec-protocol.itf` (package) | ITF traces ([ADR-015](https://apalache-mc.org/docs/adr/015adr-trace.html)) ⇄ Lisp |
+| `spec-protocol.itf` (package) | ITF traces ([ADR-015](https://apalache-mc.org/docs/adr/015adr-trace.html)) ⇄ Lisp. Malformed input signals `itf-format-error` (a `spec-error`, `itf-format-error-value`); labels and fields map to existing keywords, unknown names stay strings (nothing is interned) |
 | `spec-protocol.mbt` (package) | trace replay: `mbt-driver`, `replay-trace`, automatic `clos-driver` |
 | `spec-protocol.examples` | `bank` |
 
