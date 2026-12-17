@@ -10,6 +10,13 @@
 
 (defstruct (itf-unserializable (:constructor make-itf-unserializable (text))) text)
 
+(define-condition itf-format-error (spec-protocol:spec-error)
+  ((value :initarg :value :reader itf-format-error-value :initform nil))
+  (:report (lambda (c s)
+             (format s "malformed ITF~@[: ~a~]: ~s"
+                     (spec-protocol:spec-error-message c) (itf-format-error-value c))))
+  (:documentation "A trace that is not ITF. VALUE is the offending JSON value."))
+
 (defclass itf-trace ()
   ((meta :initarg :meta :reader trace-meta :initform nil)
    (vars :initarg :vars :reader trace-vars :initform '())
@@ -33,7 +40,41 @@
 (defun %key (obj key) (gethash key obj))
 (defun %json-object-p (x) (hash-table-p x))
 
+(defun %malformed (value format-control &rest args)
+  (error 'itf-format-error :value value :message (apply #'format nil format-control args)))
+
+(defun %array (value what)
+  "VALUE when it is a JSON array, else signal ITF-FORMAT-ERROR."
+  (if (and (vectorp value) (not (stringp value)))
+      value
+      (%malformed value "~a is not an array" what)))
+
+(defun %object (value what)
+  "VALUE when it is a JSON object, else signal ITF-FORMAT-ERROR."
+  (if (%json-object-p value)
+      value
+      (%malformed value "~a is not an object" what)))
+
+(defun %name (string)
+  "The keyword for a spec label or field name when that keyword exists, else
+STRING. Trace files intern nothing: the names a loaded defspec declares
+exist already."
+  (unless (stringp string)
+    (%malformed string "name is not a string"))
+  (or (find-symbol (spec-protocol:demangled-symbol-name string) :keyword)
+      string))
+
+(defun %bigint (value)
+  (multiple-value-bind (n end)
+      (if (stringp value) (parse-integer value :junk-allowed t) (values nil 0))
+    (if (and n (= end (length value)))
+        n
+        (%malformed value "#bigint is not an integer string"))))
+
 (defun itf-value->lisp (v)
+  "Decode one ITF value. Malformed input signals ITF-FORMAT-ERROR. Variant
+labels and record fields become existing keywords; a name with no keyword
+stays a string."
   (cond
     ((eq v :null) nil)
     ((stringp v) v)
@@ -43,24 +84,27 @@
     ((vectorp v) (fset2:convert 'fset2:seq (map 'list #'itf-value->lisp v)))
     ((%json-object-p v)
      (multiple-value-bind (big found) (gethash "#bigint" v)
-       (when found (return-from itf-value->lisp (parse-integer big))))
+       (when found (return-from itf-value->lisp (%bigint big))))
      (multiple-value-bind (set found) (gethash "#set" v)
        (when found
-         (return-from itf-value->lisp (fset2:convert 'fset2:set (map 'list #'itf-value->lisp set)))))
+         (return-from itf-value->lisp
+           (fset2:convert 'fset2:set (map 'list #'itf-value->lisp (%array set "#set"))))))
      (multiple-value-bind (pairs found) (gethash "#map" v)
        (when found
          (return-from itf-value->lisp
            (let ((m (fset2:empty-map)))
-             (loop for pair across pairs
-                   do (setf m (fset2:with m (itf-value->lisp (aref pair 0)) (itf-value->lisp (aref pair 1)))))
+             (loop for pair across (%array pairs "#map")
+                   do (unless (= 2 (length (%array pair "#map pair")))
+                        (%malformed pair "#map pair is not [key, value]"))
+                      (setf m (fset2:with m (itf-value->lisp (aref pair 0)) (itf-value->lisp (aref pair 1)))))
              m))))
      (multiple-value-bind (tup found) (gethash "#tup" v)
-       (when found (return-from itf-value->lisp (map 'list #'itf-value->lisp tup))))
+       (when found (return-from itf-value->lisp (map 'list #'itf-value->lisp (%array tup "#tup")))))
      (multiple-value-bind (u found) (gethash "#unserializable" v)
        (when found (return-from itf-value->lisp (make-itf-unserializable u))))
      (multiple-value-bind (tag found) (gethash "tag" v)
        (when (and found (= (hash-table-count v) 2) (nth-value 1 (gethash "value" v)))
-         (let ((label (spec-protocol:demangle-name tag))
+         (let ((label (%name tag))
                (raw (gethash "value" v)))
            ;; only the empty tuple is a bare label: Some(false) decodes to (:some . nil)
            (return-from itf-value->lisp
@@ -71,10 +115,10 @@
        (maphash (lambda (k val)
                   (unless (and (plusp (length k)) (char= (char k 0) #\#))
                     (push (itf-value->lisp val) plist)
-                    (push (spec-protocol:demangle-name k) plist)))
+                    (push (%name k) plist)))
                 v)
        (apply #'spec-protocol:rec plist)))
-    (t (error 'spec-protocol:spec-error :message (format nil "unsupported ITF value ~s" v)))))
+    (t (%malformed v "unsupported ITF value"))))
 
 (defun %plist-p (v)
   "Even-length list whose even positions are keywords: a record."
@@ -117,18 +161,19 @@
                (if (string= k "#meta")
                    (setf meta v)
                    (setf (gethash (spec-protocol:name-last-segment k) values) (itf-value->lisp v))))
-             obj)
+             (%object obj "state"))
     (make-instance 'itf-state :index index :meta meta :values values)))
 
 (defun parse-itf (source)
-  "SOURCE is a JSON string or an already-decoded json-protocol object."
-  (let ((obj (if (stringp source) (json-protocol:decode source) source)))
+  "SOURCE is a JSON string or an already-decoded json-protocol object.
+Input that is not ITF signals ITF-FORMAT-ERROR (a SPEC-ERROR)."
+  (let ((obj (%object (if (stringp source) (json-protocol:decode source) source) "ITF trace")))
     (make-instance 'itf-trace
                    :meta (%key obj "#meta")
-                   :vars (map 'list #'identity (or (%key obj "vars") #()))
-                   :params (map 'list #'identity (or (%key obj "params") #()))
+                   :vars (map 'list #'identity (%array (or (%key obj "vars") #()) "vars"))
+                   :params (map 'list #'identity (%array (or (%key obj "params") #()) "params"))
                    :loop (let ((l (%key obj "loop"))) (and (integerp l) l))
-                   :states (loop for s across (or (%key obj "states") #())
+                   :states (loop for s across (%array (or (%key obj "states") #()) "states")
                                  for i from 0
                                  collect (%parse-state s i)))))
 

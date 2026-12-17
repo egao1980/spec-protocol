@@ -91,9 +91,10 @@
 (defun variant-value (x) (if (consp x) (cdr x) nil))
 
 (defun rec (&rest plist)
-  "Record = keyword plist in canonical (sorted) key order, so EQUAL works across origins."
+  "Record = keyword plist in canonical (sorted) key order, so EQUAL works across origins.
+A field name no keyword exists for (from a trace file) stays a string."
   (let ((pairs (loop for (k v) on plist by #'cddr collect (cons k v))))
-    (loop for (k . v) in (sort pairs #'string< :key (lambda (p) (symbol-name (car p))))
+    (loop for (k . v) in (sort pairs #'string< :key (lambda (p) (string (car p))))
           collect k collect v)))
 (defun rec-field (rec field) (getf rec field))
 (defun rec-with (rec field value)

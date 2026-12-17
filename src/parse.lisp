@@ -44,7 +44,11 @@
      (make-instance 'tuple-type :elems (mapcar (lambda (f) (parse-type f env)) (cdr form))))
     ((%head-is form "REC")
      (make-instance 'record-type
-                    :fields (mapcar (lambda (f) (cons (first f) (parse-type (second f) env))) (cdr form))))
+                    ;; The field keywords exist from here on, so ITF traces map onto them.
+                    :fields (mapcar (lambda (f)
+                                      (%label-keyword (first f))
+                                      (cons (first f) (parse-type (second f) env)))
+                                    (cdr form))))
     ((%head-is form "OR")
      (make-instance 'sum-type :variants (mapcar (lambda (v) (%parse-variant v env)) (cdr form))))
     (t (%fail form "malformed type"))))

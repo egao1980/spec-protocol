@@ -18,6 +18,35 @@
     (ok (equal '(:some . nil) (decode "{\"tag\": \"Some\", \"value\": false}")) "a false payload is not a bare label")
     (ok (equal (rec :a 1 :b-c "x") (decode "{\"bC\": \"x\", \"a\": {\"#bigint\": \"1\"}}")))))
 
+;;; spec-protocol#4: malformed traces signal SPEC-ERROR; trace names are not interned.
+
+(deftest itf-malformed-input-signals-spec-error
+  (flet ((fails (json)
+           (handler-case (progn (spec-protocol.itf:parse-itf json) nil)
+             (spec-protocol.itf:itf-format-error (e) (spec-protocol.itf:itf-format-error-value e)))))
+    (ok (eql 5 (fails "{\"states\":[{\"x\":{\"#bigint\":5}}]}")) "#bigint that is not a string")
+    (ok (fails "{\"states\":[{\"x\":{\"#bigint\":\"12z\"}}]}") "#bigint that is not an integer")
+    (ok (fails "[1]") "top level that is not an object")
+    (ok (fails "{\"states\":[1]}") "state that is not an object")
+    (ok (fails "{\"states\":{}}") "states that is not an array")
+    (ok (fails "{\"states\":[{\"x\":{\"#map\":[[1]]}}]}") "#map pair that is not a 2-vector")
+    (ok (fails "{\"states\":[{\"x\":{\"#set\":1}}]}") "#set that is not an array")
+    (ok (fails "{\"states\":[{\"x\":{\"#tup\":\"a\"}}]}") "#tup that is not an array")
+    (ok (fails "{\"states\":[{\"x\":{\"tag\":1,\"value\":true}}]}") "tag that is not a string")
+    (ok (typep (make-condition 'spec-protocol.itf:itf-format-error) 'spec-error))))
+
+(deftest itf-names-are-not-interned
+  (let* ((tr (spec-protocol.itf:parse-itf
+              "{\"states\":[{\"x\":{\"zzUniqueFieldName9\":true,\"a\":true},\"y\":{\"tag\":\"ZzUniqueTag9\",\"value\":{\"#tup\":[]}},\"z\":{\"tag\":\"ZzUniqueTag9b\",\"value\":{\"#bigint\":\"1\"}}}]}"))
+         (s (first (spec-protocol.itf:trace-states tr))))
+    (ok (null (find-symbol "ZZ-UNIQUE-TAG9" :keyword)))
+    (ok (null (find-symbol "ZZ-UNIQUE-TAG9B" :keyword)))
+    (ok (null (find-symbol "ZZ-UNIQUE-FIELD-NAME9" :keyword)))
+    (ok (equal "ZzUniqueTag9" (spec-protocol.itf:state-value s "y")) "unknown label kept as its string")
+    (ok (equal '("ZzUniqueTag9b" . 1) (spec-protocol.itf:state-value s "z")))
+    (ok (equal '(:a t "zzUniqueFieldName9" t) (spec-protocol.itf:state-value s "x"))
+        "unknown field kept as its string")))
+
 (deftest itf-value-round-trip
   (dolist (v (list 7 "s" t nil :idle '(:busy . 3) '(:some . nil) (rec :a 1 :b "x") (make-set 1 2) (make-map (cons "k" (make-seq 1)))))
     (ok (spec-equal v (spec-protocol.itf:itf-value->lisp (spec-protocol.itf:lisp->itf-value v))) (format nil "~s" v))))

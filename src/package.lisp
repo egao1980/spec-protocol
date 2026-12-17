@@ -68,7 +68,7 @@
    #:backend-emit #:backend-typecheck #:backend-simulate #:backend-verify #:backend-run-tests #:backend-compile
    #:emit #:typecheck #:simulate #:verify #:run-tests #:compile-spec #:check
    #:spec-result #:result-status #:result-tool #:result-seed #:result-stdout #:result-stderr
-   #:result-errors #:result-traces #:result-duration #:result-passed #:result-failed #:result-output))
+   #:result-errors #:result-traces #:result-duration #:result-passed #:result-failed #:result-output #:demangled-symbol-name))
 
 (defpackage #:spec-protocol.itf
   (:use #:cl)
@@ -77,7 +77,7 @@
    #:itf-state #:state-index #:state-meta #:state-values #:state-value #:state-variables
    #:state-action-taken #:state-nondet-picks
    #:parse-itf #:read-itf #:write-itf #:itf-value->lisp #:lisp->itf-value #:itf-equal
-   #:itf-unserializable #:itf-unserializable-p #:itf-unserializable-text))
+   #:itf-unserializable #:itf-unserializable-p #:itf-unserializable-text #:itf-format-error #:itf-format-error-value))
 
 (defpackage #:spec-protocol.mbt
   (:use #:cl)

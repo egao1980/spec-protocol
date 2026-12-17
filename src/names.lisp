@@ -46,17 +46,20 @@ Strings are returned unchanged (explicit :AS overrides)."
   (let ((pos (search "::" string :from-end t)))
     (if pos (subseq string (+ pos 2)) string)))
 
+(defun demangled-symbol-name (string)
+  "Symbol name DEMANGLE-NAME gives for STRING, without interning:
+\"halfClosedLocal\" -> \"HALF-CLOSED-LOCAL\". Namespaces are stripped first."
+  (let ((s (name-last-segment string)))
+    (with-output-to-string (out)
+      (loop for ch across s
+            for i from 0
+            do (cond ((char= ch #\_) (write-char #\- out))
+                     ((upper-case-p ch)
+                      (unless (zerop i) (write-char #\- out))
+                      (write-char ch out))
+                     (t (write-char (char-upcase ch) out)))))))
+
 (defun demangle-name (string &key (package :keyword))
   "Inverse of MANGLE-NAME: \"halfClosedLocal\" / \"HalfClosedLocal\" -> :HALF-CLOSED-LOCAL.
-Namespaces are stripped first."
-  (let ((s (name-last-segment string)))
-    (intern
-     (with-output-to-string (out)
-       (loop for ch across s
-             for i from 0
-             do (cond ((char= ch #\_) (write-char #\- out))
-                      ((upper-case-p ch)
-                       (unless (zerop i) (write-char #\- out))
-                       (write-char ch out))
-                      (t (write-char (char-upcase ch) out)))))
-     package)))
+Namespaces are stripped first. Interns into PACKAGE."
+  (intern (demangled-symbol-name string) package))
