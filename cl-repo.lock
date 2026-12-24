@@ -53,6 +53,9 @@
  (:system "rove" :version "0.15.1" :index-digest
   "sha256:352f0c047606faff941e6b55372ac032a2ff8d754965e9ffd2b2d4e9f208b3aa"
   :registry "https://ghcr.io")
+ (:system "rove-fixtures" :version "0.1.2" :index-digest
+  "sha256:a50c5a3b32c6431a11226528183e546b91f487cfe37f362dd0bf4ec8fa2114d4"
+  :registry "https://ghcr.io")
  (:system "serdes-protocol" :version "0.5.0" :index-digest
   "sha256:2f1bad05cb1ddf3060ab7442a77bfa4860fad04050e29ba3a6cd625765600d94"
   :registry "https://ghcr.io")
@@ -68,4 +71,4 @@
 ;;; the project files this lock was resolved from
 (:inputs
  (("spec-protocol.asd"
-   "sha256:e97e16cdc9cc31cdcad389a3a5dfe5016c2fd029685998f87ca34e70febe8534")))
+   "sha256:22a9e6eac26543bdaf7951205423bb8baebf1aeb9230a6deb1672f3e6cc25345")))
