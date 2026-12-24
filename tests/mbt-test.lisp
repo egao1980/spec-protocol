@@ -65,3 +65,32 @@
   (let ((tr (spec-protocol.itf:parse-itf
              "{\"vars\": [\"x\"], \"states\": [{\"#meta\": {\"index\": 0}, \"x\": {\"#bigint\": \"1\"}}]}")))
     (ok (signals (spec-protocol.mbt:replay-trace (spec-protocol.mbt:make-clos-driver 'bank) tr) 'spec-error))))
+
+;;; spec-protocol#6: a trace interns nothing, so the keyword of every action
+;;; parameter has to exist once its defspec is loaded (the parser happened to
+;;; intern only the first one of a list). No keyword of these names is written
+;;; anywhere in this file.
+(defspec pick-names (:module "PickNames")
+  (var total int)
+  (action pick-names-init (setf total 0))
+  (action pick-names-set ((zz-unique-pick-first6 int) (zz-unique-pick-param6 int))
+          (setf total (+ zz-unique-pick-first6 zz-unique-pick-param6))))
+
+(deftest parameter-keywords-exist-for-nondet-picks
+  (ok (find-symbol "ZZ-UNIQUE-PICK-FIRST6" :keyword))
+  (ok (find-symbol "ZZ-UNIQUE-PICK-PARAM6" :keyword)
+      "a loaded defspec declares its action parameters as keywords")
+  (let* ((tr (spec-protocol.itf:parse-itf
+              "{\"vars\": [\"total\"], \"states\": [
+                 {\"#meta\": {\"index\": 0}, \"total\": {\"#bigint\": \"0\"},
+                  \"mbt::actionTaken\": \"pickNamesInit\", \"mbt::nondetPicks\": {}},
+                 {\"#meta\": {\"index\": 1}, \"total\": {\"#bigint\": \"3\"},
+                  \"mbt::actionTaken\": \"pickNamesSet\",
+                  \"mbt::nondetPicks\": {\"zzUniquePickFirst6\": {\"tag\": \"Some\", \"value\": {\"#bigint\": \"1\"}},
+                                         \"zzUniquePickParam6\": {\"tag\": \"Some\", \"value\": {\"#bigint\": \"2\"}}}}]}"))
+         (picks (spec-protocol.itf:state-nondet-picks (second (spec-protocol.itf:trace-states tr)))))
+    (ok (every #'keywordp (mapcar #'car picks)) "the pick names decode to those keywords")
+    (multiple-value-bind (sut status)
+        (spec-protocol.mbt:replay-trace (spec-protocol.mbt:make-clos-driver 'pick-names) tr)
+      (ok (eq :ok status))
+      (ok (eql 3 (spec-state-get sut 'total))))))

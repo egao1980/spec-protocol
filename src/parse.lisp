@@ -65,8 +65,14 @@
 ;;; Expressions
 
 (defun %params (list)
-  "((who str) n) -> alist (symbol . type-or-nil)"
-  (mapcar (lambda (p) (if (consp p) (cons (first p) (parse-type (second p))) (cons p nil))) list))
+  "((who str) n) -> alist (symbol . type-or-nil). Declares each parameter's keyword
+(the name of its nondet pick): a trace interns nothing, so the keyword has to exist
+once the spec is loaded."
+  (mapcar (lambda (p)
+            (let ((sym (if (consp p) (first p) p)))
+              (demangle-name (mangle-name sym))
+              (cons sym (and (consp p) (parse-type (second p))))))
+          list))
 
 (defun %with-scope (env symbols)
   (let ((e (copy-penv env)))
