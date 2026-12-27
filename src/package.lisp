@@ -68,7 +68,7 @@
    #:backend-emit #:backend-typecheck #:backend-simulate #:backend-verify #:backend-run-tests #:backend-compile
    #:emit #:typecheck #:simulate #:verify #:run-tests #:compile-spec #:check
    #:spec-result #:result-status #:result-tool #:result-seed #:result-stdout #:result-stderr
-   #:result-errors #:result-traces #:result-duration #:result-passed #:result-failed #:result-output #:demangled-symbol-name))
+   #:result-errors #:result-traces #:result-duration #:result-passed #:result-failed #:result-output #:demangled-symbol-name #:map-set))
 
 (defpackage #:spec-protocol.itf
   (:use #:cl)

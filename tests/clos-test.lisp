@@ -73,6 +73,27 @@
   (action init (setf m (map-lit (1 10)) k 0))
   (invariant known-keys-positive (implies (in k (keys m)) (> (get m k) 0))))
 
+;;; #9: PUT adds a key or replaces it, SET-KEY and SET-BY need it to be there.
+(defspec map-writes (:module "MapWrites")
+  (var m (map int int))
+  (action init (setf m (map-lit (1 10))))
+  (action put-key ((k int)) (setf m (put m k 5)))
+  (action set-the-key ((k int)) (setf m (set-key m k 5)))
+  (action bump-key ((k int)) (setf m (set-by m k (lambda (v) (+ v 1))))))
+
+(deftest put-adds-a-key-and-set-key-needs-it
+  (flet ((after (action key)
+           (let ((x (make-instance 'map-writes)))
+             (init x)
+             (funcall action x key)
+             (sort (map-pairs (map-writes-m x)) #'< :key #'car))))
+    (ok (equal '((1 . 5)) (after 'put-key 1)))
+    (ok (equal '((1 . 10) (2 . 5)) (after 'put-key 2)))
+    (ok (equal '((1 . 5)) (after 'set-the-key 1)))
+    (ok (equal '((1 . 11)) (after 'bump-key 1)))
+    (ok (signals (after 'set-the-key 2) 'spec-error) "no key 2")
+    (ok (signals (after 'bump-key 2) 'spec-error) "no key 2")))
+
 (deftest implies-short-circuits
   (let ((s (make-instance 'lookup)))
     (ok (init s) "consequent's (get m 0) is not evaluated when 0 is not a key")

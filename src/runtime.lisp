@@ -58,7 +58,14 @@
   (multiple-value-bind (v found) (fset2:lookup map key)
     (unless found (error 'spec-error :message (format nil "key ~s not in map" key)))
     v))
-(defun map-put (map key value) (fset2:with map key value))
+(defun map-put (map key value)
+  "MAP with KEY → VALUE, whether MAP has KEY or not (Quint's put)."
+  (fset2:with map key value))
+
+(defun map-set (map key value)
+  "MAP with KEY → VALUE. SPEC-ERROR when MAP does not have KEY (Quint's set, #9)."
+  (map-get map key)
+  (fset2:with map key value))
 (defun map-set-by (map key fn) (fset2:with map key (funcall fn (map-get map key))))
 (defun map-keys (map) (fset2:domain map))
 (defun map-by (set fn)
