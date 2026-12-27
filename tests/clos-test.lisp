@@ -101,8 +101,16 @@
     (ok (signals (check-invariants s) 'spec-invariant-violation))))
 
 (deftest types-and-declarations
-  (ok (subtypep 'spec-protocol.examples::status '(or (member :idle) (cons (member :busy) t))))
-  (ok (signals (deposit (fresh-bank) 1 1) 'type-error) "declared param type"))
+  (multiple-value-bind (subtype-p known-p)
+      (subtypep 'spec-protocol.examples::status '(or (member :idle) (cons (member :busy) t)))
+    ;; ABCL does not know (spec-protocol#10); no Lisp may say that it is none
+    (ok (or subtype-p (not known-p))))
+  (ok (typep :idle 'spec-protocol.examples::status))
+  (ok (typep '(:busy . 3) 'spec-protocol.examples::status))
+  (ok (not (typep '(:idle . 3) 'spec-protocol.examples::status)))
+  (ok (not (typep :busy 'spec-protocol.examples::status)))
+  (ok (signals (deposit (fresh-bank) 1 1) 'type-error) "declared param type of an action")
+  (ok (signals (spec-protocol.examples::can-withdraw "1" 1) 'type-error) "of a pure-def"))
 
 ;;; spec-protocol#2: a pure-val is computed once (per load / redefinition).
 

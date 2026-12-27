@@ -17,9 +17,17 @@
   (declare (ignore variable))
   (spec-protocol.itf:itf-equal expected actual))
 
+(defun %state-variables (trace state)
+  "The variables of STATE in the order TRACE lists them, any other after them by name.
+A state is a hash table, whose own order differs between Lisps (spec-protocol#10)."
+  (let ((listed (mapcar #'spec-protocol:name-last-segment (spec-protocol.itf:trace-vars trace))))
+    (flet ((place (variable)
+             (or (position variable listed :test #'string=) (length listed))))
+      (stable-sort (sort (spec-protocol.itf:state-variables state) #'string<) #'< :key #'place))))
+
 (defun %check-state (driver sut trace state variables action)
   (let ((observed (mbt-observe driver sut)))
-    (dolist (var (if (eq variables :all) (spec-protocol.itf:state-variables state) variables))
+    (dolist (var (if (eq variables :all) (%state-variables trace state) variables))
       (let* ((key (spec-protocol:name-last-segment (string var)))
              (cell (assoc key observed :test #'string=)))
         (when cell
