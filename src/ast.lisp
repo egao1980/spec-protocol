@@ -172,7 +172,7 @@
   (map "map" :method set-map) (filter "filter" :method set-filter)
   (exists "exists" :method set-exists) (forall "forall" :method set-forall)
   (to "to" :method int-range) (one-of "oneOf" :method nil)
-  (get "get" :method map-get) (put "set" :method map-put) (set-by "setBy" :method map-set-by)
+  (get "get" :method map-get) (put "put" :method map-put) (set-key "set" :method map-set) (set-by "setBy" :method map-set-by)
   (keys "keys" :method map-keys) (map-by "mapBy" :method map-by)
   (append "append" :method seq-append) (concat "concat" :method seq-concat)
   (head "head" :method seq-head) (tail "tail" :method seq-tail)

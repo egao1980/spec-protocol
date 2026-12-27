@@ -65,6 +65,8 @@ One `defspec` = a **CLOS protocol** and a **formal spec** ([Quint](https://quint
 | `(:spec-only …)` `nondet` `any` `temporal` `run` `assume` `(:raw …)` | not compiled | emitted |
 | `(:lisp …)` | compiled | dropped |
 
+Maps: `(put m k v)` adds the key or replaces it (Quint `put`). `(set-key m k v)` and `(set-by m k f)` need the key to be there (Quint `set`, `setBy`); without it the CLOS class signals `spec-error` and Quint reports an error. Until 0.3.0 `put` was emitted as `set`.
+
 Values: `t`/`nil`, integers, strings, `fset2:set` / `fset2:map` / `fset2:seq`, tuples = lists, records = canonical keyword plists, variants = keyword or `(label . value)`. Names: kebab-case → camelCase (types / labels PascalCase); `:as "Name"` overrides.
 
 `defaction spec name (params) …`, `definvariant spec name expr`, `defrun spec name expr` extend a registered spec at top level.
