@@ -28,6 +28,22 @@
                                     (spec-protocol.mbt:replay-trace (spec-protocol.mbt:make-clos-driver 'bank) tr))))
         "abort-trace stops")))
 
+;;; spec-protocol#10: in step 2 both variables diverge. Which one is reported does not
+;;; depend on the order of a hash table.
+(deftest divergence-follows-the-order-of-the-trace
+  (let ((tr (spec-protocol.itf:read-itf (fixture "bank-buggy-withdraw.itf.json"))))
+    (flet ((reported (vars)
+             (handler-case (spec-protocol.mbt:replay-trace
+                            (spec-protocol.mbt:make-clos-driver 'bank)
+                            (make-instance 'spec-protocol.itf:itf-trace
+                                           :vars vars
+                                           :states (spec-protocol.itf:trace-states tr)))
+               (spec-conformance-divergence (c) (divergence-variable c)))))
+      (ok (equal "balances" (reported '("B::balances" "B::status"))))
+      (ok (equal "status" (reported '("B::status" "B::balances"))))
+      (ok (equal "status" (reported '("B::status"))) "the listed ones first")
+      (ok (equal "balances" (reported '())) "the others by name"))))
+
 ;;; A hand-written driver over a plain hash table, the shape used for SUTs not built on defspec.
 
 (defclass table-bank-driver (spec-protocol.mbt:mbt-driver) ())

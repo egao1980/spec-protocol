@@ -60,6 +60,7 @@ One `defspec` = a **CLOS protocol** and a **formal spec** ([Quint](https://quint
 | `pure-val` / `pure-def` | `defun` (a `pure-val` is computed once, cached until it is redefined) | `pure val` / `pure def` |
 | `val` / `def` | generic on the state | `val` / `def` |
 | `action` | generic + method: `:requires` → `spec-precondition-error`, `:guard` → `spec-action-disabled`, `setf`s staged and committed at once, `:ensures` with `(old …)` → `spec-postcondition-error`, then `check-invariants` | `action`; frame `v' = v` added for untouched vars |
+| typed parameter `(n int)` | `check-type`: another value is a `type-error` on every Lisp | parameter type |
 | `invariant` / `witness` | `check-invariants` | `val` → `--invariants` / `--witnesses` |
 | `(:spec-only …)` `nondet` `any` `temporal` `run` `assume` `(:raw …)` | not compiled | emitted |
 | `(:lisp …)` | compiled | dropped |

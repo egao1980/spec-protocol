@@ -228,10 +228,13 @@ INVARIANTS is :ALL or a list of invariant names. Returns T."))
   (loop for d in (append (module-consts module) (module-vars module))
         collect `(,(decl-lisp-name d) (slot-value ,self ',(decl-lisp-name d)))))
 
-(defun %declarations (params module)
-  (let ((types (loop for (p . type) in params
-                     when type collect `(type ,(cl-type type module) ,p))))
-    (when types `((declare ,@types)))))
+(defun %type-checks (params module)
+  "A CHECK-TYPE per typed parameter. A declaration alone is checked by SBCL and not by
+ABCL (spec-protocol#10)."
+  (loop for (p . type) in params
+        for cl-type = (cl-type type module)
+        unless (eq cl-type t)
+          collect `(check-type ,p ,cl-type)))
 
 (defun expand-type-decl (d module)
   `(deftype ,(decl-lisp-name d) () ',(cl-type (type-decl-type d) module)))
@@ -270,6 +273,22 @@ INVARIANTS is :ALL or a list of invariant names. Returns T."))
         collect `(unless ,(compile-expr f ctx)
                    (,failer ,(cctx-self ctx) ',operator ',(expr-source f)))))
 
+;;; A PURE-VAL without parameters is computed once (spec-protocol#2). Its cell is on
+;;; the plist of its name, and each definition puts a new, empty one there. Not
+;;; LOAD-TIME-VALUE: a function that is not compiled may compute that on every call,
+;;; and on ABCL does (#10).
+
+(defun %new-pure-val (name)
+  "NAME, a PURE-VAL, was defined (again): nothing is computed yet."
+  (setf (get name '%pure-val) (list '%unset)))
+
+(defun %pure-val (name compute)
+  "The value of the PURE-VAL NAME; COMPUTE, a function, makes it the first time."
+  (let ((cell (get name '%pure-val)))
+    (cond ((null cell) (funcall compute))
+          ((eq (car cell) '%unset) (setf (car cell) (funcall compute)))
+          (t (car cell)))))
+
 (defun expand-op (op module)
   (let* ((self (%self-symbol module))
          (name (decl-lisp-name op))
@@ -284,21 +303,16 @@ INVARIANTS is :ALL or a list of invariant names. Returns T."))
                          ,@(%contract-checks (op-ensures op) pure-ctx '%postcondition-failed name)
                          %result))))
          (if (and (eq (op-mode op) :pure-val) (null params))
-             ;; No params, no state: computed once. The cell is made when the
-             ;; DEFUN is loaded, so a redefinition starts empty (spec-protocol#2).
-             (let ((cell (gensym "CELL")))
-               `((defun ,name ()
-                   (let ((,cell (load-time-value (list '%unset))))
-                     (if (eq (car ,cell) '%unset)
-                         (setf (car ,cell) ,body)
-                         (car ,cell))))))
+             `((defun ,name ()
+                 (%pure-val ',name (lambda () ,body)))
+               (%new-pure-val ',name))
              `((defun ,name ,params
-                 ,@(%declarations (op-params op) module)
+                 ,@(%type-checks (op-params op) module)
                  ,body)))))
       ((:val :def)
        `((defgeneric ,name (,self ,@params))
          (defmethod ,name ((,self ,(%class-name module)) ,@params)
-           ,@(%declarations (op-params op) module)
+           ,@(%type-checks (op-params op) module)
            (symbol-macrolet ,(%slot-macros module self)
              ,@(%contract-checks (op-requires op) ctx '%precondition-failed name)
              (let ((%result ,(compile-expr (op-body op) ctx)))
@@ -308,7 +322,7 @@ INVARIANTS is :ALL or a list of invariant names. Returns T."))
        (let ((old (gensym "OLD")))
          `((defgeneric ,name (,self ,@params))
            (defmethod ,name ((,self ,(%class-name module)) ,@params)
-             ,@(%declarations (op-params op) module)
+             ,@(%type-checks (op-params op) module)
              (symbol-macrolet ,(%slot-macros module self)
                (block %action
                  (let ((%staged '())

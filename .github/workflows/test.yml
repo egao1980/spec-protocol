@@ -10,3 +10,13 @@ on:
 jobs:
   test:
     uses: egao1980/cl-repository/.github/workflows/test-system.yml@main
+
+  # ABCL on linux amd64 (#10).
+  test-abcl:
+    uses: egao1980/cl-repository/.github/workflows/test-system-impl.yml@main
+    permissions:
+      contents: read
+      packages: read
+    with:
+      lisp: abcl-bin
+      system: spec-protocol
